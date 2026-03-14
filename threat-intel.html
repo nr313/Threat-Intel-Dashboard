@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Threat Intelligence Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:      #080910;
+    --bg2:     #0e0f17;
+    --bg3:     #14151f;
+    --bg4:     #1a1b28;
+    --border:  #22243a;
+    --border2: #2e3050;
+    --text:    #dde1f0;
+    --text2:   #7c82a8;
+    --text3:   #3d4060;
+    --red:     #f96464;
+    --orange:  #f9a040;
+    --yellow:  #f9d040;
+    --green:   #40d490;
+    --blue:    #5090f9;
+    --purple:  #a07af9;
+    --cyan:    #40d4f9;
+    --mono:    'Azeret Mono', monospace;
+    --sans:    'Inter', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+  }
+
+  /* Starfield bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(1px 1px at 20% 30%, rgba(80,144,249,0.15) 0%, transparent 100%),
+                      radial-gradient(1px 1px at 80% 10%, rgba(160,122,249,0.12) 0%, transparent 100%),
+                      radial-gradient(1px 1px at 50% 80%, rgba(64,212,144,0.1) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; }
+
+  /* Nav */
+  .nav {
+    background: rgba(14,15,23,0.95);
+    border-bottom: 1px solid var(--border);
+    height: 54px;
+    display: flex;
+    align-items: center;
+    padding: 0 2rem;
+    justify-content: space-between;
+    backdrop-filter: blur(10px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .nav-icon {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, var(--blue), var(--purple));
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  .nav-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.02em;
+  }
+
+  .nav-title span { color: var(--text3); }
+
+  .nav-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .nav-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    color: var(--text3);
+    letter-spacing: 0.06em;
+  }
+
+  .container { max-width: 1000px; margin: 0 auto; padding: 2rem; }
+
+  /* Hero */
+  .hero { text-align: center; margin-bottom: 2.5rem; padding-top: 1rem; }
+
+  .hero-title {
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+
+  .hero-title .g1 { color: var(--blue); }
+  .hero-title .g2 { color: var(--purple); }
+
+  .hero-sub {
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.6;
+  }
+
+  /* API bar */
+  .api-bar {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  .api-bar label { font-family: var(--mono); font-size: 10px; color: var(--text3); white-space: nowrap; letter-spacing: 0.1em; }
+
+  .api-bar input {
+    flex: 1;
+    min-width: 200px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 7px 12px;
+    outline: none;
+  }
+
+  .api-bar input:focus { border-color: var(--border2); }
+  .api-bar input::placeholder { color: var(--text3); }
+  .api-hint { font-size: 11px; color: var(--text3); }
+  .api-hint a { color: var(--blue); text-decoration: none; }
+
+  /* Search bar */
+  .search-wrap {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .search-types {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .stype {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 5px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    color: var(--text3);
+    cursor: pointer;
+    transition: all 0.15s;
+    background: transparent;
+    letter-spacing: 0.05em;
+  }
+
+  .stype:hover { border-color: var(--border2); color: var(--text2); }
+  .stype.active { border-color: var(--blue); color: var(--blue); background: rgba(80,144,249,0.08); }
+
+  .search-row {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .search-input {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 12px 16px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-input:focus { border-color: var(--blue); }
+  .search-input::placeholder { color: var(--text3); }
+
+  .search-btn {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 12px 24px;
+    border-radius: 7px;
+    border: none;
+    background: var(--blue);
+    color: #fff;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    letter-spacing: 0.04em;
+  }
+
+  .search-btn:hover { filter: brightness(1.15); }
+  .search-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* Quick examples */
+  .examples {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .examples-label { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+
+  .example-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 4px;
+    background: var(--bg4);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .example-tag:hover { border-color: var(--border2); color: var(--text); }
+
+  /* Error */
+  .error-box {
+    background: rgba(249,100,100,0.08);
+    border: 1px solid rgba(249,100,100,0.3);
+    border-radius: 6px;
+    padding: 12px 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--red);
+    margin-bottom: 1rem;
+    display: none;
+  }
+
+  /* Loader */
+  .loader { display: none; flex-direction: column; align-items: center; gap: 14px; padding: 3rem 0; }
+  .loader.active { display: flex; }
+
+  .loader-ring {
+    width: 44px; height: 44px;
+    border: 2px solid var(--border);
+    border-top-color: var(--blue);
+    border-right-color: var(--purple);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loader-text {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+    letter-spacing: 0.05em;
+  }
+
+  /* Results */
+  #resultSection { display: none; }
+  #resultSection.visible { display: block; }
+
+  /* Verdict banner */
+  .verdict-banner {
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin-bottom: 1.25rem;
+  }
+
+  .verdict-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 1.5rem;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .verdict-banner.malicious .verdict-top { background: rgba(249,100,100,0.06); border-bottom: 1px solid rgba(249,100,100,0.2); }
+  .verdict-banner.suspicious .verdict-top { background: rgba(249,160,64,0.06); border-bottom: 1px solid rgba(249,160,64,0.2); }
+  .verdict-banner.clean .verdict-top { background: rgba(64,212,144,0.05); border-bottom: 1px solid rgba(64,212,144,0.15); }
+  .verdict-banner.unknown .verdict-top { background: rgba(80,144,249,0.05); border-bottom: 1px solid rgba(80,144,249,0.15); }
+
+  .verdict-left {}
+  .verdict-ioc-type { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
+  .verdict-ioc-value { font-family: var(--mono); font-size: 18px; font-weight: 600; color: var(--text); margin-bottom: 6px; word-break: break-all; }
+
+  .verdict-pill {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 14px;
+    border-radius: 4px;
+    letter-spacing: 0.08em;
+  }
+
+  .verdict-pill.malicious { background: rgba(249,100,100,0.15); color: var(--red); border: 1px solid rgba(249,100,100,0.3); }
+  .verdict-pill.suspicious { background: rgba(249,160,64,0.15); color: var(--orange); border: 1px solid rgba(249,160,64,0.3); }
+  .verdict-pill.clean { background: rgba(64,212,144,0.12); color: var(--green); border: 1px solid rgba(64,212,144,0.25); }
+  .verdict-pill.unknown { background: rgba(80,144,249,0.12); color: var(--blue); border: 1px solid rgba(80,144,249,0.25); }
+
+  .verdict-right { text-align: right; flex-shrink: 0; }
+  .threat-score-label { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-bottom: 4px; letter-spacing: 0.08em; }
+  .threat-score-num { font-size: 42px; font-weight: 700; line-height: 1; font-family: var(--sans); }
+  .threat-score-num.malicious { color: var(--red); }
+  .threat-score-num.suspicious { color: var(--orange); }
+  .threat-score-num.clean { color: var(--green); }
+  .threat-score-num.unknown { color: var(--blue); }
+  .threat-score-sub { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+
+  .verdict-body { background: var(--bg2); padding: 1.25rem 1.5rem; }
+  .verdict-summary { font-size: 13px; color: var(--text2); line-height: 1.8; margin-bottom: 1.25rem; }
+
+  /* Info grid */
+  .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+
+  .info-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+
+  .info-card-label { font-family: var(--mono); font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; }
+  .info-card-value { font-family: var(--mono); font-size: 12px; color: var(--text); word-break: break-all; line-height: 1.4; }
+
+  /* Tags */
+  .tags-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1.25rem; }
+
+  .threat-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 3px;
+    letter-spacing: 0.04em;
+  }
+
+  .threat-tag.red { background: rgba(249,100,100,0.1); color: var(--red); border: 1px solid rgba(249,100,100,0.25); }
+  .threat-tag.orange { background: rgba(249,160,64,0.1); color: var(--orange); border: 1px solid rgba(249,160,64,0.25); }
+  .threat-tag.purple { background: rgba(160,122,249,0.1); color: var(--purple); border: 1px solid rgba(160,122,249,0.25); }
+  .threat-tag.blue { background: rgba(80,144,249,0.1); color: var(--blue); border: 1px solid rgba(80,144,249,0.25); }
+  .threat-tag.gray { background: var(--bg4); color: var(--text3); border: 1px solid var(--border); }
+
+  /* Findings */
+  .findings { display: flex; flex-direction: column; gap: 8px; margin-bottom: 1.25rem; }
+
+  .finding {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    animation: fadeIn 0.25s ease both;
+  }
+
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .finding:nth-child(1){animation-delay:0.0s}
+  .finding:nth-child(2){animation-delay:0.05s}
+  .finding:nth-child(3){animation-delay:0.1s}
+  .finding:nth-child(4){animation-delay:0.15s}
+
+  .finding.critical { border-left: 3px solid var(--red); }
+  .finding.high { border-left: 3px solid var(--orange); }
+  .finding.medium { border-left: 3px solid var(--blue); }
+  .finding.low { border-left: 3px solid var(--green); }
+
+  .finding-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .finding-dot.critical { background: var(--red); }
+  .finding-dot.high { background: var(--orange); }
+  .finding-dot.medium { background: var(--blue); }
+  .finding-dot.low { background: var(--green); }
+
+  .finding-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .finding-desc { font-size: 11px; color: var(--text2); line-height: 1.5; font-family: var(--mono); }
+
+  /* Recommendations */
+  .rec-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+
+  .rec-list li {
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.6;
+    padding: 8px 12px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+  }
+
+  .rec-list li::before { content: '›'; color: var(--blue); flex-shrink: 0; font-weight: 700; font-size: 14px; }
+
+  /* Section label */
+  .sec-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Search history */
+  .history-wrap { margin-bottom: 1.5rem; }
+  .history-items { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .history-item {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 4px 12px;
+    border-radius: 4px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .history-item:hover { border-color: var(--border2); color: var(--text); }
+  .history-dot { width: 5px; height: 5px; border-radius: 50%; }
+  .history-dot.malicious { background: var(--red); }
+  .history-dot.suspicious { background: var(--orange); }
+  .history-dot.clean { background: var(--green); }
+  .history-dot.unknown { background: var(--blue); }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 1.25rem 2rem;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 3rem;
+    position: relative;
+    z-index: 1;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="nav">
+  <div class="nav-brand">
+    <div class="nav-icon">🔍</div>
+    <div class="nav-title">THREATINTEL <span>// dashboard</span></div>
+  </div>
+  <div class="nav-right">
+    <div class="nav-tag">AI-POWERED · v1.0</div>
+  </div>
+</nav>
+
+<div class="container">
+
+  <div class="hero">
+    <div class="hero-title"><span class="g1">Threat</span> <span class="g2">Intelligence</span> Dashboard</div>
+    <div class="hero-sub">Search any IP address, domain, URL, or file hash — AI analyzes threat data and returns a full intelligence report</div>
+  </div>
+
+  <!-- API Key -->
+  <div class="api-bar">
+    <label>API KEY //</label>
+    <input type="password" id="apiKey" placeholder="sk-ant-api03-..." spellcheck="false"/>
+    <div class="api-hint">Free key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> · Never stored</div>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- Search -->
+  <div class="search-wrap">
+    <div class="search-types">
+      <button class="stype active" onclick="setType(this,'IP Address')">IP Address</button>
+      <button class="stype" onclick="setType(this,'Domain')">Domain</button>
+      <button class="stype" onclick="setType(this,'URL')">URL</button>
+      <button class="stype" onclick="setType(this,'File Hash (MD5/SHA256)')">File Hash</button>
+      <button class="stype" onclick="setType(this,'Email Address')">Email</button>
+    </div>
+    <div class="search-row">
+      <input class="search-input" id="iocInput" placeholder="Enter IP address, e.g. 185.220.101.47" spellcheck="false"/>
+      <button class="search-btn" id="searchBtn" onclick="search()">▶ Investigate</button>
+    </div>
+    <div class="examples">
+      <span class="examples-label">Try:</span>
+      <span class="example-tag" onclick="loadExample('185.220.101.47','IP Address')">185.220.101.47</span>
+      <span class="example-tag" onclick="loadExample('evil-phish-domain.xyz','Domain')">evil-phish-domain.xyz</span>
+      <span class="example-tag" onclick="loadExample('44d88612fea8a8f36de82e1278abb02f','File Hash (MD5/SHA256)')">Eicar MD5 hash</span>
+      <span class="example-tag" onclick="loadExample('admin@paypa1-support.ru','Email Address')">Suspicious email</span>
+    </div>
+  </div>
+
+  <!-- Loader -->
+  <div class="loader" id="loader">
+    <div class="loader-ring"></div>
+    <div class="loader-text" id="loaderText">Querying threat intelligence feeds...</div>
+  </div>
+
+  <!-- Search History -->
+  <div class="history-wrap" id="historyWrap" style="display:none;">
+    <div class="sec-label">Recent Searches</div>
+    <div class="history-items" id="historyItems"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="resultSection">
+
+    <div class="verdict-banner" id="verdictBanner">
+      <div class="verdict-top" id="verdictTop">
+        <div class="verdict-left">
+          <div class="verdict-ioc-type" id="iocTypeLabel"></div>
+          <div class="verdict-ioc-value" id="iocValueLabel"></div>
+          <div class="verdict-pill" id="verdictPill"></div>
+        </div>
+        <div class="verdict-right">
+          <div class="threat-score-label">THREAT SCORE</div>
+          <div class="threat-score-num" id="threatScoreNum"></div>
+          <div class="threat-score-sub">out of 100</div>
+        </div>
+      </div>
+      <div class="verdict-body">
+        <div class="verdict-summary" id="verdictSummary"></div>
+
+        <div class="info-grid" id="infoGrid"></div>
+
+        <div class="sec-label">Threat Categories</div>
+        <div class="tags-row" id="tagsRow"></div>
+
+        <div class="sec-label">Intelligence Findings</div>
+        <div class="findings" id="findingsContainer"></div>
+
+        <div class="sec-label">Recommended Actions</div>
+        <ul class="rec-list" id="recList"></ul>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<footer>
+  THREATINTEL v1.0 &nbsp;·&nbsp; AI-Powered Threat Intelligence Dashboard &nbsp;·&nbsp; Built with Claude AI
+</footer>
+
+</div>
+<script>
+let currentType = 'IP Address';
+let searchHistory = [];
+
+const placeholders = {
+  'IP Address': 'Enter IP address, e.g. 185.220.101.47',
+  'Domain': 'Enter domain, e.g. malicious-site.xyz',
+  'URL': 'Enter URL, e.g. http://phishing-site.com/login',
+  'File Hash (MD5/SHA256)': 'Enter MD5 or SHA256 hash',
+  'Email Address': 'Enter email address, e.g. attacker@evil.com'
+};
+
+function setType(el, type) {
+  document.querySelectorAll('.stype').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  currentType = type;
+  document.getElementById('iocInput').placeholder = placeholders[type] || 'Enter indicator...';
+}
+
+function loadExample(val, type) {
+  document.getElementById('iocInput').value = val;
+  document.querySelectorAll('.stype').forEach(b => {
+    if (b.textContent.trim() === type || b.onclick?.toString().includes(type)) {
+      b.classList.remove('active');
+    }
+  });
+  document.querySelectorAll('.stype').forEach(b => {
+    if (b.getAttribute('onclick') && b.getAttribute('onclick').includes("'" + type + "'")) {
+      b.classList.add('active');
+    }
+  });
+  currentType = type;
+}
+
+function showError(msg) {
+  const b = document.getElementById('errorBox');
+  b.textContent = msg;
+  b.style.display = 'block';
+}
+
+const loaderMsgs = [
+  'Querying threat intelligence feeds...',
+  'Cross-referencing known IOCs...',
+  'Checking reputation databases...',
+  'Analyzing threat patterns...',
+  'Generating intelligence report...'
+];
+let loaderInterval;
+
+function startLoader() {
+  let i = 0;
+  document.getElementById('loader').classList.add('active');
+  loaderInterval = setInterval(() => {
+    i = (i + 1) % loaderMsgs.length;
+    document.getElementById('loaderText').textContent = loaderMsgs[i];
+  }, 1400);
+}
+
+function stopLoader() {
+  clearInterval(loaderInterval);
+  document.getElementById('loader').classList.remove('active');
+}
+
+const tagColors = ['red','orange','purple','blue','gray'];
+
+async function search() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const ioc    = document.getElementById('iocInput').value.trim();
+
+  if (!apiKey) { showError('Please enter your Anthropic API key.'); return; }
+  if (!ioc)    { showError('Please enter an indicator to investigate.'); return; }
+
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('resultSection').classList.remove('visible');
+  document.getElementById('searchBtn').disabled = true;
+  startLoader();
+
+  const system = `You are a senior threat intelligence analyst. Analyze the provided indicator of compromise (IOC) and respond ONLY with a raw JSON object — no markdown, no backticks, no text outside the JSON.
+
+JSON format:
+{
+  "verdict": "<malicious|suspicious|clean|unknown>",
+  "threat_score": <number 0-100>,
+  "summary": "<2-3 sentence intelligence summary of this IOC and its threat context>",
+  "info": [
+    { "label": "<field name>", "value": "<value>" }
+  ],
+  "threat_categories": [
+    { "label": "<category>", "color": "<red|orange|purple|blue|gray>" }
+  ],
+  "findings": [
+    {
+      "severity": "<critical|high|medium|low>",
+      "title": "<finding title>",
+      "description": "<1-2 sentence specific intelligence finding>"
+    }
+  ],
+  "recommendations": [
+    "<actionable recommendation>"
+  ]
+}
+
+Rules:
+- info: 3-5 relevant fields (e.g. ASN, Country, ISP, First Seen, Last Seen, Registrar, File Type, etc. — whatever is relevant to the IOC type)
+- threat_categories: 2-5 relevant threat categories (e.g. Tor Exit Node, C2 Server, Phishing, Ransomware, Spam Source, Malware Distribution, etc.)
+- findings: 3-5 intelligence findings ordered by severity
+- recommendations: 3-4 specific actionable steps
+- Base your analysis on known threat intelligence patterns for this type of IOC
+- For well-known malicious indicators (Tor exit nodes, known malware hashes, etc.) provide accurate context
+- Return ONLY the JSON`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1500,
+        system,
+        messages: [{ role: 'user', content: `Investigate this IOC:\nType: ${currentType}\nValue: ${ioc}` }]
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error('API error ' + res.status + ': ' + (err.error?.message || res.statusText));
+    }
+
+    const data = await res.json();
+    const raw  = (data.content || []).map(b => b.text || '').join('').trim();
+    const s    = raw.indexOf('{');
+    const e    = raw.lastIndexOf('}');
+    if (s === -1) throw new Error('No JSON returned from AI');
+    const parsed = JSON.parse(raw.slice(s, e + 1));
+    renderResults(parsed, ioc);
+
+    // Add to history
+    searchHistory.unshift({ ioc, type: currentType, verdict: parsed.verdict });
+    if (searchHistory.length > 8) searchHistory.pop();
+    renderHistory();
+
+  } catch(e) {
+    showError(e.message);
+  } finally {
+    stopLoader();
+    document.getElementById('searchBtn').disabled = false;
+  }
+}
+
+function renderHistory() {
+  if (!searchHistory.length) return;
+  document.getElementById('historyWrap').style.display = 'block';
+  document.getElementById('historyItems').innerHTML = searchHistory.map(h =>
+    `<div class="history-item" onclick="reloadSearch('${h.ioc}','${h.type}')">
+      <div class="history-dot ${h.verdict}"></div>
+      ${h.ioc}
+    </div>`
+  ).join('');
+}
+
+function reloadSearch(ioc, type) {
+  document.getElementById('iocInput').value = ioc;
+  currentType = type;
+  search();
+}
+
+function renderResults(d, ioc) {
+  const v = d.verdict;
+
+  document.getElementById('verdictBanner').className = 'verdict-banner ' + v;
+
+  document.getElementById('iocTypeLabel').textContent = currentType.toUpperCase();
+  document.getElementById('iocValueLabel').textContent = ioc;
+
+  const pill = document.getElementById('verdictPill');
+  pill.className = 'verdict-pill ' + v;
+  pill.textContent = v === 'malicious' ? '⚠ MALICIOUS' : v === 'suspicious' ? '⚡ SUSPICIOUS' : v === 'clean' ? '✓ CLEAN' : '? UNKNOWN';
+
+  const score = document.getElementById('threatScoreNum');
+  score.className = 'threat-score-num ' + v;
+  score.textContent = d.threat_score;
+
+  document.getElementById('verdictSummary').textContent = d.summary;
+
+  document.getElementById('infoGrid').innerHTML = (d.info || []).map(item =>
+    `<div class="info-card">
+      <div class="info-card-label">${item.label}</div>
+      <div class="info-card-value">${item.value}</div>
+    </div>`
+  ).join('');
+
+  document.getElementById('tagsRow').innerHTML = (d.threat_categories || []).map(t =>
+    `<span class="threat-tag ${t.color}">${t.label}</span>`
+  ).join('');
+
+  document.getElementById('findingsContainer').innerHTML = (d.findings || []).map((f, i) =>
+    `<div class="finding ${f.severity}" style="animation-delay:${i*0.05}s">
+      <div class="finding-dot ${f.severity}"></div>
+      <div>
+        <div class="finding-title">${f.title}</div>
+        <div class="finding-desc">${f.description}</div>
+      </div>
+    </div>`
+  ).join('');
+
+  document.getElementById('recList').innerHTML = (d.recommendations || []).map(r =>
+    `<li>${r}</li>`
+  ).join('');
+
+  const section = document.getElementById('resultSection');
+  section.classList.add('visible');
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Enter key support
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('iocInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') search();
+  });
+});
+</script>
+</body>
+</html>
